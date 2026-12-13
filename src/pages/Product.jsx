@@ -1,55 +1,22 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
 import ProductCard from "../components/ProductCard";
 import { products } from "../data/products";
 import {
   FREE_SHIPPING_ABOVE, MAX_QTY, categoryName, discountPercent, findProduct, formatPrice, starText
 } from "../lib/helpers";
-import { checkDelivery, loadProducts, withTimeout } from "../lib/server";
+import { checkDelivery } from "../lib/server";
 
-/* One page for every product: #/product?id=<product id>.
-   The product list "downloads" first (a Promise), then the page is drawn. */
+/* One page for every product: #/product/<product id> */
 function Product() {
-  const [params] = useSearchParams();
-  const id = params.get("id");
-  const [status, setStatus] = useState("loading");
-  const [errorText, setErrorText] = useState("");
-
-  useEffect(function () {
-    setStatus("loading");
-    withTimeout(loadProducts(), 5000)
-      .then(function () { setStatus("ready"); })
-      .catch(function (err) { setErrorText(err.message); setStatus("error"); });
-  }, []);
+  const { id } = useParams();
 
   useEffect(function () {
     window.scrollTo(0, 0);
   }, [id]);
 
-  if (status === "ready") return <ProductPage key={id} id={id} />;
-
-  return (
-    <div>
-      <div className="page-banner">
-        <div className="container">
-          <div className="breadcrumb"><Link to="/">Home</Link><span>/</span><Link to="/shop">Shop</Link><span>/</span><span style={{ margin: 0, color: "inherit" }}>Loading…</span></div>
-        </div>
-      </div>
-      <main>
-        {status === "loading" ? (
-          <div className="container"><div className="skeleton skeleton-wide"></div></div>
-        ) : (
-          <div className="container shop-empty">
-            <div className="empty-ico">⚠️</div>
-            <h3>Something went wrong</h3>
-            <p>{errorText}</p>
-            <button className="btn-primary" type="button" onClick={function () { window.location.reload(); }}>Try again</button>
-          </div>
-        )}
-      </main>
-    </div>
-  );
+  return <ProductPage key={id} id={id} />;
 }
 
 function ProductPage(props) {

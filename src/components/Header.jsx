@@ -133,7 +133,7 @@ function Header() {
                 <div>
                   {results.map(function (p) {
                     return (
-                      <Link className="sr-item" to={"/product?id=" + encodeURIComponent(p.id)} key={p.id} onClick={function () { setShowResults(false); }}>
+                      <Link className="sr-item" to={"/product/" + encodeURIComponent(p.id)} key={p.id} onClick={function () { setShowResults(false); }}>
                         <img src={p.images[0]} alt="" />
                         <span><b>{p.name}</b><small>{formatPrice(p.price)} · {categoryName(p.cat)}</small></span>
                       </Link>

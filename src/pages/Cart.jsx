@@ -81,7 +81,7 @@ function Cart() {
             <div className="container cart-layout">
               <div className="cart-list">
                 {t.cart.map(function (item) {
-                  const link = "/product?id=" + encodeURIComponent(item.id);
+                  const link = "/product/" + encodeURIComponent(item.id);
                   return (
                     <div className="cart-row" key={item.id}>
                       <Link className="cart-img" to={link}><img src={item.image} alt={item.name} /></Link>

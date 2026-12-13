@@ -5,7 +5,7 @@
    the same keys the old site used.
    ========================================================= */
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { MAX_QTY, getData, saveData, removeData, findProduct } from "../lib/helpers";
 import { getTotals, getCurrentUser, logOut as logOutUser } from "../lib/server";
 
@@ -85,7 +85,7 @@ export function StoreProvider(props) {
     setCart([]);
   }
 
-  const totals = getTotals(cart, promo);
+  const totals = useMemo(() => getTotals(cart, promo), [cart, promo]);
 
   /* ----- wishlist ----- */
   function inWishlist(id) {
@@ -118,7 +118,7 @@ export function StoreProvider(props) {
   }
 
   /* ----- toast ----- */
-  function showToast(message, type) {
+  const showToast = useCallback((message, type) => {
     const id = Date.now() + Math.random();
     setToasts(function (old) { return old.concat([{ id: id, text: message, type: type || "ok", out: false }]); });
     setTimeout(function () {
@@ -129,15 +129,13 @@ export function StoreProvider(props) {
     setTimeout(function () {
       setToasts(function (old) { return old.filter(function (t) { return t.id !== id; }); });
     }, 2900);
-  }
+  }, []);
 
   /* ----- popup ----- */
   function showPopup(content) {
     setPopup(content);
   }
-  function closePopup() {
-    setPopup(null);
-  }
+  const closePopup = useCallback(() => setPopup(null), []);
 
   /* ----- chatbot (footer help links ask Volt a question) ----- */
   function askChatbot(text) {

@@ -156,7 +156,7 @@ function Chatbot() {
                     {msg.products.map(function (id) {
                       const p = findProduct(id);
                       if (!p) return null;
-                      const link = "/product?id=" + encodeURIComponent(p.id);
+                      const link = "/product/" + encodeURIComponent(p.id);
                       return (
                         <div className="chat-prod" key={id}>
                           <Link to={link}><img src={p.images[0]} alt="" /></Link>

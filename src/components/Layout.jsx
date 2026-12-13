@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
 import Header from "./Header";
@@ -52,7 +52,9 @@ function Layout() {
   return (
     <div>
       <Header />
-      <Outlet />
+      <Suspense fallback={<main className="container"><div className="skeleton skeleton-wide"></div></main>}>
+        <Outlet />
+      </Suspense>
       <Footer />
 
       <div className="toast-wrap" id="toast-wrap" aria-live="polite">

@@ -11,7 +11,7 @@ function ProductCard(props) {
 
   const d = discountPercent(p);
   const liked = store.inWishlist(p.id);
-  const link = "/product?id=" + encodeURIComponent(p.id);
+  const link = "/product/" + encodeURIComponent(p.id);
 
   let badge = null;
   if (d >= 10) badge = <span className="badge hot">-{d}%</span>;

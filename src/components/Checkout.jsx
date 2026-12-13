@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
 import { formatPrice, getData, saveData } from "../lib/helpers";
 import { orderEta, placeOrder } from "../lib/server";
+import { fetchPincode } from "../lib/api";
 
 /* the checkout popup (demo — no real payment) */
 function Checkout() {
@@ -19,6 +20,29 @@ function Checkout() {
   const [pay, setPay] = useState("UPI");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pinInfo, setPinInfo] = useState("");
+
+  // look up the city and state as soon as a full pincode is typed
+  useEffect(() => {
+    setPinInfo("");
+    if (!/^[1-9]\d{5}$/.test(pin)) return;
+    const controller = new AbortController();
+    setPinInfo("Looking up pincode…");
+    fetchPincode(pin, controller.signal)
+      .then((place) => {
+        if (!place) {
+          setPinInfo("Pincode not found. Please check it.");
+          return;
+        }
+        const { district, state } = place;
+        setCity(`${district}, ${state}`);
+        setPinInfo(`${district}, ${state}`);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setPinInfo("Could not look up the pincode. Type your city below.");
+      });
+    return () => controller.abort();   // ignore the old request if the pincode changes
+  }, [pin]);
 
   function submit(e) {
     e.preventDefault();
@@ -66,6 +90,7 @@ function Checkout() {
           <div className="field"><label htmlFor="co-phone">Mobile number</label><input id="co-phone" inputMode="numeric" maxLength={10} placeholder="10-digit number" value={phone} onChange={function (e) { setPhone(e.target.value); }} /></div>
           <div className="field"><label htmlFor="co-pin">Pincode</label><input id="co-pin" inputMode="numeric" maxLength={6} placeholder="6-digit pincode" value={pin} onChange={function (e) { setPin(e.target.value); }} /></div>
         </div>
+        <div className="field-hint" aria-live="polite">{pinInfo}</div>
         <div className="field"><label htmlFor="co-addr">Address</label><input id="co-addr" placeholder="House no., street, area" value={addr} onChange={function (e) { setAddr(e.target.value); }} /></div>
         <div className="field"><label htmlFor="co-city">City &amp; state</label><input id="co-city" placeholder="e.g. Panipat, Haryana" value={city} onChange={function (e) { setCity(e.target.value); }} /></div>
         <div className="field">

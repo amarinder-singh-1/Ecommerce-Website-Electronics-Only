@@ -6,7 +6,7 @@
    (success) or reject (failure).
    ===================================================================== */
 
-import { products } from "../data/products";
+import { fetchPincode } from "./api";
 import {
   FREE_SHIPPING_ABOVE, SHIPPING_FEE, GST_RATE, PROMO_CODES,
   getData, saveData, findProduct, delay
@@ -159,16 +159,6 @@ export function orderEta(order) {
 
 /* ---------- the fake server (Promises) ---------- */
 
-/* "download" the product list (resolves with the products array) */
-export function loadProducts() {
-  return new Promise(function (resolve, reject) {
-    setTimeout(function () {
-      if (Array.isArray(products) && products.length) resolve(products);
-      else reject(new Error("The product list could not be loaded."));
-    }, 350);
-  });
-}
-
 /* reject if the promise takes longer than `ms` — Promise.race, first one to finish wins */
 export function withTimeout(promise, ms) {
   const timer = new Promise(function (resolve, reject) {
@@ -226,17 +216,17 @@ export function placeOrder(user, method, cart, code) {
 }
 
 /* look up the delivery date for a pincode */
-export function checkDelivery(pin, price) {
-  return new Promise(function (resolve, reject) {
-    setTimeout(function () {
-      if (!/^[1-9]\d{5}$/.test(pin)) {
-        reject(new Error("Please enter a valid 6-digit pincode."));
-        return;
-      }
-      const bigCities = ["11", "40", "56", "60", "70", "50", "12", "16"];   // first 2 digits of metro pincodes
-      const days = bigCities.indexOf(pin.slice(0, 2)) !== -1 ? 2 : 5;
-      const date = new Date(Date.now() + days * 86400000);
-      resolve("Delivery to " + pin + " by " + date.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }) + (price >= FREE_SHIPPING_ABOVE ? " · Free shipping" : ""));
-    }, 600);
+export async function checkDelivery(pin, price) {
+  if (!/^[1-9]\d{5}$/.test(pin)) throw new Error("Please enter a valid 6-digit pincode.");
+
+  const place = await withTimeout(fetchPincode(pin), 8000).catch(() => {
+    throw new Error("Could not check delivery right now. Please try again.");
   });
+  if (!place) throw new Error("We could not find that pincode.");
+
+  const bigCities = ["11", "40", "56", "60", "70", "50", "12", "16"];   // first 2 digits of metro pincodes
+  const days = bigCities.includes(pin.slice(0, 2)) ? 2 : 5;
+  const date = new Date(Date.now() + days * 86400000).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+  const free = price >= FREE_SHIPPING_ABOVE ? " · Free shipping" : "";
+  return `Delivery to ${place.district}, ${place.state} (${pin}) by ${date}${free}`;
 }

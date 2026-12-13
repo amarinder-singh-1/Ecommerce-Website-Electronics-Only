@@ -1,57 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
 import ProductCard from "../components/ProductCard";
 import { products } from "../data/products";
 import { CATEGORIES, PER_PAGE, categoryName, discountPercent, formatPrice } from "../lib/helpers";
-import { loadProducts, withTimeout } from "../lib/server";
 
-/* The page waits for the product list to "download" first (a Promise),
-   then shows the real shop. The key makes the shop start fresh
-   whenever the address (?cat=, ?q=, ...) changes. */
+/* the key makes the shop start fresh whenever the address (?cat=, ?q=, ...) changes */
 function Shop() {
-  const location = useLocation();
-  const [status, setStatus] = useState("loading");
-  const [errorText, setErrorText] = useState("");
-
-  useEffect(function () {
-    withTimeout(loadProducts(), 5000)
-      .then(function () { setStatus("ready"); })
-      .catch(function (err) { setErrorText(err.message); setStatus("error"); });
-  }, []);
-
-  if (status === "ready") return <ShopPage key={location.search} />;
-
-  return (
-    <div>
-      <div className="page-banner">
-        <div className="container">
-          <div className="breadcrumb"><Link to="/">Home</Link><span>/</span>Shop</div>
-          <h1>All Products</h1>
-        </div>
-      </div>
-      <main>
-        <div className="container shop-layout">
-          <div></div>
-          <div>
-            {status === "loading" ? (
-              <div className="shop-products">
-                <div className="skeleton"></div><div className="skeleton"></div><div className="skeleton"></div>
-                <div className="skeleton"></div><div className="skeleton"></div><div className="skeleton"></div>
-              </div>
-            ) : (
-              <div className="shop-empty">
-                <div className="empty-ico">⚠️</div>
-                <h3>Something went wrong</h3>
-                <p>{errorText}</p>
-                <button className="btn-primary" type="button" onClick={function () { window.location.reload(); }}>Try again</button>
-              </div>
-            )}
-          </div>
-        </div>
-      </main>
-    </div>
-  );
+  const { search } = useLocation();
+  return <ShopPage key={search} />;
 }
 
 function ShopPage() {
@@ -90,34 +47,30 @@ function ShopPage() {
   }
   brandNames.sort();
 
-  // pick the products that match the filters, then sort them
-  function getFilteredProducts() {
+  // pick the products that match the filters, then sort them.
+  // useMemo: recalculated only when a filter, the sort or the wishlist changes
+  const list = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    const list = [];
-    for (let i = 0; i < products.length; i++) {
-      const p = products[i];
-      const all = (p.name + " " + p.brand + " " + categoryName(p.cat)).toLowerCase();
-      let matches = true;
-      for (let j = 0; j < words.length; j++) {
-        if (all.indexOf(words[j]) === -1) matches = false;
-      }
-      if (!matches) continue;
-      if (cats.length && cats.indexOf(p.cat) === -1) continue;
-      if (brands.length && brands.indexOf(p.brand) === -1) continue;
-      if (min && p.price < min) continue;
-      if (max && p.price > max) continue;
-      if (rating && p.rating < rating) continue;
-      if (deals && discountPercent(p) < 10) continue;
-      if (wishlistOnly && !store.inWishlist(p.id)) continue;
-      list.push(p);
-    }
-    if (sort === "price-asc") list.sort(function (a, b) { return a.price - b.price; });
-    if (sort === "price-desc") list.sort(function (a, b) { return b.price - a.price; });
-    if (sort === "rating") list.sort(function (a, b) { return b.rating - a.rating; });
-    if (sort === "discount") list.sort(function (a, b) { return discountPercent(b) - discountPercent(a); });
-    if (sort === "new") list.sort(function (a, b) { return (b.badge === "NEW") - (a.badge === "NEW"); });
-    return list;
-  }
+    const found = products.filter((p) => {
+      const all = `${p.name} ${p.brand} ${categoryName(p.cat)}`.toLowerCase();
+      return words.every((word) => all.includes(word))
+        && (!cats.length || cats.includes(p.cat))
+        && (!brands.length || brands.includes(p.brand))
+        && (!min || p.price >= min)
+        && (!max || p.price <= max)
+        && (!rating || p.rating >= rating)
+        && (!deals || discountPercent(p) >= 10)
+        && (!wishlistOnly || store.wishlist.includes(p.id));
+    });
+    const sorters = {
+      "price-asc": (a, b) => a.price - b.price,
+      "price-desc": (a, b) => b.price - a.price,
+      rating: (a, b) => b.rating - a.rating,
+      discount: (a, b) => discountPercent(b) - discountPercent(a),
+      new: (a, b) => (b.badge === "NEW") - (a.badge === "NEW")
+    };
+    return sorters[sort] ? [...found].sort(sorters[sort]) : found;
+  }, [q, cats, brands, min, max, rating, deals, wishlistOnly, sort, store.wishlist]);
 
   function pageTitle() {
     if (wishlistOnly) return "Your Wishlist";
@@ -127,7 +80,6 @@ function ShopPage() {
     return "All Products";
   }
 
-  const list = getFilteredProducts();
   const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
   const currentPage = Math.min(page, pages);
   const start = (currentPage - 1) * PER_PAGE;

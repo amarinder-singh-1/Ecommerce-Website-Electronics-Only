@@ -13,29 +13,40 @@ function Auth(props) {
 
   const [signupError, setSignupError] = useState("");
   const [loginError, setLoginError] = useState("");
+  const [signup, setSignup] = useState({ first: "", last: "", email: "", password: "", confirm: "" });
+  const [login, setLogin] = useState({ email: "", password: "", remember: false });
   const isSignup = props.mode === "signup";
 
   useEffect(function () {
     document.title = (isSignup ? "Sign Up" : "Log In") + " — Voltix";
   }, [isSignup]);
 
+  // one change handler per form: the input's name says which value to update
+  const changeHandler = (setForm) => ({ target: { name, type, value, checked } }) =>
+    setForm((old) => ({ ...old, [name]: type === "checkbox" ? checked : value }));
+  const onSignupChange = changeHandler(setSignup);
+  const onLoginChange = changeHandler(setLogin);
+
   async function submitSignup(e) {
     e.preventDefault();
-    const f = e.target;
+    const { first, last, email, password, confirm } = signup;
     setSignupError("");
-    const pw = f.elements.password.value;
-    if (!/[a-z]/i.test(pw) || !/\d/.test(pw)) {
+    if (!first.trim() || !last.trim()) {
+      setSignupError("Please enter your first and last name.");
+      return;
+    }
+    if (!/[a-z]/i.test(password) || !/\d/.test(password)) {
       setSignupError("Password must include both letters and numbers.");
       return;
     }
-    if (pw !== f.elements.confirm_password.value) {
+    if (password !== confirm) {
       setSignupError("Passwords do not match.");
       return;
     }
     try {
-      await signUp(f.elements.first_name.value, f.elements.last_name.value, f.elements.email.value, pw);
+      await signUp(first, last, email, password);
       store.refreshUser();
-      store.showToast("Welcome to Voltix, " + f.elements.first_name.value.trim() + "!");
+      store.showToast("Welcome to Voltix, " + first.trim() + "!");
       setTimeout(function () { navigate(next); }, 900);
     } catch (err) {
       setSignupError(err.message);
@@ -44,10 +55,9 @@ function Auth(props) {
 
   async function submitLogin(e) {
     e.preventDefault();
-    const f = e.target;
     setLoginError("");
     try {
-      await logIn(f.elements.email.value, f.elements.password.value, f.elements.remember.checked);
+      await logIn(login.email, login.password, login.remember);
       store.refreshUser();
       store.showToast("Welcome back!");
       setTimeout(function () { navigate(next); }, 800);
@@ -103,25 +113,25 @@ function Auth(props) {
                   <div className="field-row">
                     <div className="field">
                       <label htmlFor="firstName">First name</label>
-                      <input type="text" id="firstName" name="first_name" placeholder="Arnav" autoComplete="given-name" required />
+                      <input type="text" id="firstName" value={signup.first} onChange={onSignupChange} name="first" placeholder="Arnav" autoComplete="given-name" required />
                     </div>
                     <div className="field">
                       <label htmlFor="lastName">Last name</label>
-                      <input type="text" id="lastName" name="last_name" placeholder="Sharma" autoComplete="family-name" required />
+                      <input type="text" id="lastName" value={signup.last} onChange={onSignupChange} name="last" placeholder="Sharma" autoComplete="family-name" required />
                     </div>
                   </div>
                   <div className="field">
                     <label htmlFor="signupEmail">Email address</label>
-                    <input type="email" id="signupEmail" name="email" placeholder="you@example.com" autoComplete="email" required />
+                    <input type="email" id="signupEmail" value={signup.email} onChange={onSignupChange} name="email" placeholder="you@example.com" autoComplete="email" required />
                   </div>
                   <div className="field">
                     <label htmlFor="signupPassword">Password</label>
-                    <input type="password" id="signupPassword" name="password" placeholder="At least 8 characters" minLength={8} autoComplete="new-password" required />
+                    <input type="password" id="signupPassword" value={signup.password} onChange={onSignupChange} name="password" placeholder="At least 8 characters" minLength={8} autoComplete="new-password" required />
                     <div className="field-hint">Use 8+ characters with a mix of letters and numbers.</div>
                   </div>
                   <div className="field">
                     <label htmlFor="confirmPassword">Confirm password</label>
-                    <input type="password" id="confirmPassword" name="confirm_password" placeholder="Re-enter your password" minLength={8} autoComplete="new-password" required />
+                    <input type="password" id="confirmPassword" value={signup.confirm} onChange={onSignupChange} name="confirm" placeholder="Re-enter your password" minLength={8} autoComplete="new-password" required />
                   </div>
                   <div className="check-row">
                     <span className="check-option"><input type="checkbox" id="newsletter" name="newsletter" /><label htmlFor="newsletter">Send me deals and updates</label></span>
@@ -139,14 +149,14 @@ function Auth(props) {
                 <form id="login-form" onSubmit={submitLogin}>
                   <div className="field">
                     <label htmlFor="loginEmail">Email address</label>
-                    <input type="email" id="loginEmail" name="email" placeholder="you@example.com" autoComplete="email" required />
+                    <input type="email" id="loginEmail" value={login.email} onChange={onLoginChange} name="email" placeholder="you@example.com" autoComplete="email" required />
                   </div>
                   <div className="field">
                     <label htmlFor="loginPassword">Password</label>
-                    <input type="password" id="loginPassword" name="password" placeholder="Enter your password" minLength={8} autoComplete="current-password" required />
+                    <input type="password" id="loginPassword" value={login.password} onChange={onLoginChange} name="password" placeholder="Enter your password" minLength={8} autoComplete="current-password" required />
                   </div>
                   <div className="check-row">
-                    <span className="check-option"><input type="checkbox" id="remember" name="remember" /><label htmlFor="remember">Remember me</label></span>
+                    <span className="check-option"><input type="checkbox" id="remember" checked={login.remember} onChange={onLoginChange} name="remember" /><label htmlFor="remember">Remember me</label></span>
                     <a href="#" className="forgot-link" onClick={forgotClicked}>Forgot password?</a>
                   </div>
                   <div className="form-msg" role="alert">{loginError}</div>
